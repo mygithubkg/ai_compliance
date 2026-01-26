@@ -1,10 +1,14 @@
+import 'dart:io';
 import 'dart:ui';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+
+import '../models/app_models.dart';
+import '../services/api_service.dart';
 
 // -- THEME CONSTANTS --
 const Color _bgDark = Color(0xFF02040A);
@@ -20,6 +24,8 @@ class AuditorScreen extends StatefulWidget {
 }
 
 class _AuditorScreenState extends State<AuditorScreen> with TickerProviderStateMixin {
+  final ApiService _apiService = ApiService();
+  bool _isUploading = false;
   late final AnimationController _scanController;
   late final Animation<double> _scanPosition;
   late final AnimationController _gridController;
@@ -78,7 +84,26 @@ class _AuditorScreenState extends State<AuditorScreen> with TickerProviderStateM
                   const SizedBox(height: 30),
                   _buildHUDStats(),
                   const SizedBox(height: 30),
-                  Expanded(child: _buildScannerBed()),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: _selectDocument,
+                      child: _buildScannerBed(),
+                    ),
+                  ),
+                  if (_isUploading) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: const [
+                        SizedBox(
+                          height: 16,
+                          width: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: _accentCyan),
+                        ),
+                        SizedBox(width: 8),
+                        Text('Uploading & analyzing...', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 30),
                   _buildDataLog(),
                 ],
@@ -115,7 +140,7 @@ class _AuditorScreenState extends State<AuditorScreen> with TickerProviderStateM
                   "LEGAL ANALYSIS PROTOCOL // V.4.0.2",
                   style: GoogleFonts.jetBrainsMono(
                     fontSize: 10,
-                    color: _accentCyan.withOpacity(0.8),
+                    color: _accentCyan.withValues(alpha: 0.8),
                     letterSpacing: 1,
                   ),
                 ),
@@ -126,9 +151,9 @@ class _AuditorScreenState extends State<AuditorScreen> with TickerProviderStateM
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: _accentCyan.withOpacity(0.1),
+            color: _accentCyan.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: _accentCyan.withOpacity(0.3)),
+            border: Border.all(color: _accentCyan.withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
@@ -153,10 +178,10 @@ class _AuditorScreenState extends State<AuditorScreen> with TickerProviderStateM
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.03),
+        color: Colors.white.withValues(alpha: 0.03),
         border: Border(
-          top: BorderSide(color: Colors.white.withOpacity(0.1)),
-          bottom: BorderSide(color: Colors.white.withOpacity(0.1)),
+          top: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
         ),
       ),
       child: Row(
@@ -192,9 +217,9 @@ class _AuditorScreenState extends State<AuditorScreen> with TickerProviderStateM
         // The Container Frame
         Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF0A0F1E).withOpacity(0.8),
+            color: const Color(0xFF0A0F1E).withValues(alpha: 0.8),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withOpacity(0.05)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(20),
@@ -216,8 +241,8 @@ class _AuditorScreenState extends State<AuditorScreen> with TickerProviderStateM
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: _accentCyan.withOpacity(0.05),
-                          border: Border.all(color: _accentCyan.withOpacity(0.2)),
+                          color: _accentCyan.withValues(alpha: 0.05),
+                          border: Border.all(color: _accentCyan.withValues(alpha: 0.2)),
                         ),
                         child: const Icon(LucideIcons.fileScan, size: 40, color: _accentCyan),
                       ),
@@ -265,7 +290,7 @@ class _AuditorScreenState extends State<AuditorScreen> with TickerProviderStateM
                                     begin: Alignment.topCenter,
                                     end: Alignment.bottomCenter,
                                     colors: [
-                                      _accentCyan.withOpacity(0.3),
+                                      _accentCyan.withValues(alpha: 0.3),
                                       Colors.transparent
                                     ],
                                   ),
@@ -311,9 +336,9 @@ class _AuditorScreenState extends State<AuditorScreen> with TickerProviderStateM
       width: 200,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
+        color: Colors.white.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -355,6 +380,57 @@ class _AuditorScreenState extends State<AuditorScreen> with TickerProviderStateM
       ),
     ).animate().fadeIn(delay: (500 + (index * 100)).ms).slideX();
   }
+
+  Future<void> _selectDocument() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'doc', 'docx'],
+    );
+
+    if (result == null || result.files.single.path == null) return;
+
+    setState(() => _isUploading = true);
+
+    try {
+      final file = File(result.files.single.path!);
+      final AuditResult audit = await _apiService.uploadDocument(file);
+      if (!mounted) return;
+
+      setState(() => _isUploading = false);
+      await showDialog<void>(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            backgroundColor: const Color(0xFF0A0F1E),
+            title: Text('Analysis Complete', style: GoogleFonts.exo2(color: Colors.white)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Risk Score: ${audit.riskScore.toStringAsFixed(2)}', style: GoogleFonts.jetBrainsMono(color: Colors.white70)),
+                const SizedBox(height: 12),
+                Text('Red Flags', style: GoogleFonts.exo2(color: Colors.white, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                ...audit.redFlags.map((flag) => Text('• $flag', style: GoogleFonts.jetBrainsMono(color: Colors.white70, fontSize: 12))),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Document analysis failed: $e')),
+      );
+    }
+  }
 }
 
 // --- PAINTERS ---
@@ -366,7 +442,7 @@ class _RetroGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = _accentCyan.withOpacity(0.05)
+      ..color = _accentCyan.withValues(alpha: 0.05)
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
 
@@ -390,7 +466,7 @@ class _ScannerGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withOpacity(0.03)
+      ..color = Colors.white.withValues(alpha: 0.03)
       ..strokeWidth = 1;
 
     // Draw a fine grid inside
@@ -413,7 +489,7 @@ class _CornerBracketPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = color.withOpacity(0.5)
+      ..color = color.withValues(alpha: 0.5)
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
 

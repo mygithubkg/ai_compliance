@@ -1,14 +1,15 @@
-import 'dart:async';
-import 'dart:math' as math;
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import '../widgets/visual_components.dart';
+import '../models/app_models.dart';
+import '../services/api_service.dart';
 
 // -- THEME CONSTANTS --
 const Color _bgDark = Color(0xFF02040A);
@@ -26,13 +27,14 @@ class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStat
   String selectedFileType = 'Video';
   bool _showResults = false;
   bool _isDecoding = false;
-  double _score = 82;
+  double _score = 0;
   bool _isFake = false;
-  List<String> _matrixLines = const [];
-  
+  File? _selectedFile;
+  String? _selectedFileName;
+  final ApiService _apiService = ApiService();
+
   late AnimationController _pulseController;
   late AnimationController _scannerController;
-  Timer? _matrixTimer;
 
   @override
   void initState() {
@@ -52,7 +54,6 @@ class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStat
   void dispose() {
     _pulseController.dispose();
     _scannerController.dispose();
-    _matrixTimer?.cancel();
     super.dispose();
   }
 
@@ -117,7 +118,7 @@ class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStat
                   "DEEPFAKE DETECTION ENGINE",
                   style: GoogleFonts.jetBrainsMono(
                     fontSize: 10,
-                    color: _accentPurple.withOpacity(0.8),
+                    color: _accentPurple.withValues(alpha: 0.8),
                     letterSpacing: 1,
                   ),
                 ),
@@ -128,9 +129,9 @@ class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStat
         Container(
           width: 40, height: 40,
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.05),
+            color: Colors.white.withValues(alpha: 0.05),
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white.withOpacity(0.1)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
           ),
           child: const Icon(LucideIcons.history, color: Colors.white54, size: 20),
         ),
@@ -156,9 +157,9 @@ class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStat
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
+        color: Colors.white.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
       child: Row(
         children: types.map((type) {
@@ -170,10 +171,10 @@ class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStat
                 duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 decoration: BoxDecoration(
-                  color: isSelected ? _accentPurple.withOpacity(0.2) : Colors.transparent,
+                  color: isSelected ? _accentPurple.withValues(alpha: 0.2) : Colors.transparent,
                   borderRadius: BorderRadius.circular(8),
                   border: isSelected 
-                    ? Border.all(color: _accentPurple.withOpacity(0.5)) 
+                    ? Border.all(color: _accentPurple.withValues(alpha: 0.5)) 
                     : null,
                 ),
                 child: Center(
@@ -196,76 +197,83 @@ class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStat
   }
 
   Widget _buildDropZone() {
-    return AnimatedBuilder(
-      animation: _pulseController,
-      builder: (context, child) {
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            // Outer Glow Pulse
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: _accentPurple.withOpacity(0.1 + (_pulseController.value * 0.1)),
-                    blurRadius: 40,
-                    spreadRadius: -10,
-                  ),
-                ],
-              ),
-            ),
-            
-            // Main Container
-            CustomPaint(
-              painter: _TechBorderPainter(color: _accentPurple.withOpacity(0.5)),
-              child: Container(
-                width: double.infinity,
-                margin: const EdgeInsets.all(2), // Space for border
+    return GestureDetector(
+      onTap: _pickFile,
+      child: AnimatedBuilder(
+        animation: _pulseController,
+        builder: (context, child) {
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0A0F1E).withOpacity(0.6),
-                  borderRadius: BorderRadius.circular(22),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    // Animated Icon
-                    Container(
-                      width: 100, height: 100,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: _accentPurple.withOpacity(0.05),
-                      ),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          RotationTransition(
-                            turns: _scannerController,
-                            child: const Icon(LucideIcons.scan, size: 50, color: Colors.white10),
-                          ),
-                          Icon(LucideIcons.cloud, size: 40, color: _accentPurple),
-                        ],
-                      ),
-                    ).animate(onPlay: (c) => c.repeat(reverse: true)).scale(begin: const Offset(1,1), end: const Offset(1.05, 1.05)),
-                    
-                    const SizedBox(height: 24),
-                    
-                    Text(
-                      "UPLOAD SOURCE MEDIA",
-                      style: GoogleFonts.exo2(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      "SUPPORTED: ${selectedFileType == 'Video' ? 'MP4, MOV, MKV' : selectedFileType == 'Audio' ? 'MP3, WAV, FLAC' : 'JPG, PNG, RAW'}",
-                      style: GoogleFonts.jetBrainsMono(color: Colors.white38, fontSize: 10),
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _accentPurple.withValues(alpha: 0.1 + (_pulseController.value * 0.1)),
+                      blurRadius: 40,
+                      spreadRadius: -10,
                     ),
                   ],
                 ),
               ),
-            ),
-          ],
-        );
-      },
+              CustomPaint(
+                painter: _TechBorderPainter(color: _accentPurple.withValues(alpha: 0.5)),
+                child: Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0A0F1E).withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 100,
+                        height: 100,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _accentPurple.withValues(alpha: 0.05),
+                        ),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            RotationTransition(
+                              turns: _scannerController,
+                              child: const Icon(LucideIcons.scan, size: 50, color: Colors.white10),
+                            ),
+                            Icon(LucideIcons.cloud, size: 40, color: _accentPurple),
+                          ],
+                        ),
+                      ).animate(onPlay: (c) => c.repeat(reverse: true)).scale(begin: const Offset(1, 1), end: const Offset(1.05, 1.05)),
+                      const SizedBox(height: 24),
+                      Text(
+                        _selectedFileName ?? "UPLOAD SOURCE MEDIA",
+                        style: GoogleFonts.exo2(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _selectedFileName ?? "SUPPORTED: ${selectedFileType == 'Video' ? 'MP4, MOV, MKV' : selectedFileType == 'Audio' ? 'MP3, WAV, FLAC' : 'JPG, PNG, RAW'}",
+                        style: GoogleFonts.jetBrainsMono(color: Colors.white38, fontSize: 10),
+                        textAlign: TextAlign.center,
+                      ),
+                      if (_selectedFileName != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Tap to replace',
+                          style: GoogleFonts.jetBrainsMono(color: _accentPurple, fontSize: 9),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -274,13 +282,13 @@ class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStat
       width: double.infinity,
       height: 60,
       child: ElevatedButton(
-        onPressed: _startDecoding,
+        onPressed: _handleScan,
         style: ElevatedButton.styleFrom(
           backgroundColor: _accentPurple,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           elevation: 20,
-          shadowColor: _accentPurple.withOpacity(0.4),
+          shadowColor: _accentPurple.withValues(alpha: 0.4),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -327,7 +335,7 @@ class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStat
                   child: OutlinedButton(
                     onPressed: () => setState(() => _showResults = false),
                     style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: Colors.white.withOpacity(0.2)),
+                      side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     child: Text(
@@ -351,9 +359,9 @@ class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStat
         filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.05),
+            color: Colors.white.withValues(alpha: 0.05),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _isFake ? _accentRed.withOpacity(0.5) : const Color(0xFF00FF94).withOpacity(0.5)),
+            border: Border.all(color: _isFake ? _accentRed.withValues(alpha: 0.5) : const Color(0xFF00FF94).withValues(alpha: 0.5)),
           ),
           child: Column(
             children: [
@@ -397,7 +405,7 @@ class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStat
   Widget _buildDecodingOverlay() {
     return Positioned.fill(
       child: Container(
-        color: Colors.black.withOpacity(0.85),
+        color: Colors.black.withValues(alpha: 0.85),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
           child: Center(
@@ -406,9 +414,9 @@ class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStat
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: const Color(0xFF0A0F1E),
-                border: Border.all(color: _accentPurple.withOpacity(0.3)),
+                border: Border.all(color: _accentPurple.withValues(alpha: 0.3)),
                 borderRadius: BorderRadius.circular(16),
-                boxShadow: [BoxShadow(color: _accentPurple.withOpacity(0.2), blurRadius: 30)],
+                boxShadow: [BoxShadow(color: _accentPurple.withValues(alpha: 0.2), blurRadius: 30)],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -416,26 +424,16 @@ class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStat
                   const CircularProgressIndicator(color: _accentPurple),
                   const SizedBox(height: 24),
                   Text(
-                    "DECRYPTING NEURAL LAYERS",
+                    "Analyzing media...",
                     style: GoogleFonts.exo2(color: Colors.white, fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 100,
-                    child: ListView.builder(
-                      itemCount: _matrixLines.length,
-                      itemBuilder: (context, index) {
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Text(
-                            _matrixLines[index],
-                            style: GoogleFonts.jetBrainsMono(color: _accentPurple, fontSize: 10),
-                            maxLines: 1,
-                          ),
-                        );
-                      },
+                  const SizedBox(height: 12),
+                  if (_selectedFileName != null)
+                    Text(
+                      _selectedFileName!,
+                      style: GoogleFonts.jetBrainsMono(color: Colors.white70, fontSize: 11),
+                      textAlign: TextAlign.center,
                     ),
-                  ),
                 ],
               ),
             ),
@@ -446,48 +444,63 @@ class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStat
   }
 
   // --- LOGIC ---
-  void _startDecoding() {
-    final random = math.Random();
-    _matrixTimer?.cancel();
+  Future<void> _pickFile() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: _allowedExtensions(),
+    );
+
+    if (result != null && result.files.single.path != null) {
+      setState(() {
+        _selectedFile = File(result.files.single.path!);
+        _selectedFileName = result.files.single.name;
+      });
+    }
+  }
+
+  List<String> _allowedExtensions() {
+    switch (selectedFileType) {
+      case 'Audio':
+        return ['mp3', 'wav', 'flac'];
+      case 'Image':
+        return ['jpg', 'jpeg', 'png'];
+      default:
+        return ['mp4', 'mov', 'mkv'];
+    }
+  }
+
+  Future<void> _handleScan() async {
+    if (_selectedFile == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select a file before initiating analysis.')),
+      );
+      return;
+    }
 
     setState(() {
       _isDecoding = true;
       _showResults = false;
-      _matrixLines = _generateMatrixLines(random);
     });
 
-    _matrixTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+    try {
+      final ScanLog log = await _apiService.uploadMedia(_selectedFile!, selectedFileType.toLowerCase());
       if (!mounted) return;
-      setState(() {
-        _matrixLines.insert(0, _generateRandomLine(random));
-        if (_matrixLines.length > 8) _matrixLines.removeLast();
-      });
-    });
-
-    Future.delayed(const Duration(seconds: 3), () {
-      if (!mounted) return;
-      _matrixTimer?.cancel();
-      final generatedScore = 25 + random.nextInt(70);
-      final isFake = generatedScore < 50;
-
-      if (isFake) HapticFeedback.heavyImpact();
 
       setState(() {
-        _score = generatedScore.toDouble();
-        _isFake = isFake;
+        _score = log.deepfakeScore;
+        _isFake = log.isDeepfake;
         _isDecoding = false;
         _showResults = true;
       });
-    });
-  }
 
-  List<String> _generateMatrixLines(math.Random random) {
-    return List.generate(5, (_) => _generateRandomLine(random));
-  }
-
-  String _generateRandomLine(math.Random random) {
-    final codes = ['0x${random.nextInt(999).toRadixString(16)}', 'ERR_NULL', 'VEC_4', 'TENSOR_FLOW'];
-    return "> ${codes[random.nextInt(codes.length)]} ... [${random.nextInt(99)}%]";
+      if (_isFake) HapticFeedback.heavyImpact();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isDecoding = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Scan failed: $e')),
+      );
+    }
   }
 }
 
@@ -538,7 +551,7 @@ class _TechBorderPainter extends CustomPainter {
 
     // Dashed lines in between
     final dashPaint = Paint()
-      ..color = color.withOpacity(0.3)
+      ..color = color.withValues(alpha: 0.3)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     

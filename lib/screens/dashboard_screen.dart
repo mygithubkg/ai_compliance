@@ -3,18 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import '../models/app_models.dart';
+import '../services/api_service.dart';
 import '../widgets/visual_components.dart';
-
-// -- MODELS --
-class AlertItem {
-  final String title;
-  final String subtitle;
-  final Color color;
-  final IconData icon;
-  final String time;
-
-  AlertItem(this.title, this.subtitle, this.color, this.icon, this.time);
-}
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({Key? key}) : super(key: key);
@@ -25,15 +16,14 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   final Color _accentCyan = const Color(0xFF00F0FF);
-  
-  // Mock Data
-  final List<AlertItem> _alerts = [
-    AlertItem("GDPR PROTOCOL BREACH", "Unauthorized data access attempt in Sector 4", const Color(0xFFFF2A6D), LucideIcons.alertTriangle, "2m ago"),
-    AlertItem("AI MODEL DRIFT", "Confidence score dropped below 85%", Colors.amber, LucideIcons.barChart2, "15m ago"),
-    AlertItem("SYSTEM PATCH SUCCESS", "Security definition 2.4.1 applied", const Color(0xFF00FF94), LucideIcons.checkCircle, "1h ago"),
-    AlertItem("NEW REGULATION", "EU AI Act Article 14 update pending", const Color(0xFF00F0FF), LucideIcons.fileText, "3h ago"),
-    AlertItem("AUDIT LOG ARCHIVED", "Weekly encryption complete", Colors.white70, LucideIcons.archive, "5h ago"),
-  ];
+  final ApiService _apiService = ApiService();
+  late Future<List<NewsArticle>> _newsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _newsFuture = _apiService.fetchNews(1); // TODO: wire company id from auth/onboarding
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,13 +55,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           
                           // FEED SECTION
                           _buildFeedHeader(),
-                          ListView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            itemCount: _alerts.length,
-                            itemBuilder: (context, index) => _buildGlassAlert(_alerts[index], index),
-                          ),
+                          _buildNewsFeed(),
                         ],
                       ),
                     ),
@@ -185,7 +169,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildGlassAlert(AlertItem item, int index) {
+  Widget _buildNewsFeed() {
+    return FutureBuilder<List<NewsArticle>>(
+      future: _newsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: CircularProgressIndicator(),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            child: Text(
+              'Unable to load news: ${snapshot.error}',
+              style: GoogleFonts.jetBrainsMono(color: Colors.redAccent, fontSize: 11),
+            ),
+          );
+        }
+
+        final articles = snapshot.data ?? [];
+        if (articles.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            child: Text(
+              'No live intelligence yet. Check back shortly.',
+              style: GoogleFonts.jetBrainsMono(color: Colors.white60, fontSize: 11),
+            ),
+          );
+        }
+
+        return ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          itemCount: articles.length,
+          itemBuilder: (context, index) => _buildNewsCard(articles[index], index),
+        );
+      },
+    );
+  }
+
+  Widget _buildNewsCard(NewsArticle article, int index) {
+    final Color badgeColor = _riskColor(article.riskScore);
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: BackdropFilter(
@@ -211,10 +239,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: item.color.withOpacity(0.1),
+                  color: badgeColor.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(item.icon, color: item.color, size: 20),
+                child: Icon(_riskIcon(article.riskScore), color: badgeColor, size: 20),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -224,12 +252,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(item.title, style: GoogleFonts.exo2(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-                        Text(item.time, style: GoogleFonts.jetBrainsMono(color: Colors.white38, fontSize: 10)),
+                        Expanded(
+                          child: Text(article.title, style: GoogleFonts.exo2(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                        ),
+                        const SizedBox(width: 8),
+                        Text('${article.riskScore.toStringAsFixed(0)}%', style: GoogleFonts.jetBrainsMono(color: badgeColor, fontSize: 10)),
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(item.subtitle, style: GoogleFonts.jetBrainsMono(color: Colors.white70, fontSize: 11)),
+                    Text(article.description, style: GoogleFonts.jetBrainsMono(color: Colors.white70, fontSize: 11)),
+                    const SizedBox(height: 6),
+                    Text('Source: ${article.source}', style: GoogleFonts.jetBrainsMono(color: Colors.white38, fontSize: 9)),
                   ],
                 ),
               ),
@@ -238,6 +271,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       ),
     ).animate().fadeIn(delay: (100 * index).ms).slideX();
+  }
+
+  Color _riskColor(double score) {
+    if (score >= 75) return const Color(0xFFFF2A6D);
+    if (score >= 50) return Colors.amber;
+    return const Color(0xFF00FF94);
+  }
+
+  IconData _riskIcon(double score) {
+    if (score >= 75) return LucideIcons.alertTriangle;
+    if (score >= 50) return LucideIcons.shieldAlert;
+    return LucideIcons.checkCircle;
   }
 
   Widget _buildFloatingNav() {

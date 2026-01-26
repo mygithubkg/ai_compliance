@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 
+import '../models/app_models.dart';
+import '../services/api_service.dart';
+
 // Enum to control the precise state of the UI (e.g., showing specific animations)
 enum AuthStatus {
   unauthenticated,
@@ -9,6 +12,8 @@ enum AuthStatus {
 }
 
 class AuthProvider extends ChangeNotifier {
+  final ApiService _apiService = ApiService();
+
   // Core State
   AuthStatus _status = AuthStatus.unauthenticated;
   String _loadingMessage = "Initializing Secure Protocol...";
@@ -48,26 +53,15 @@ class AuthProvider extends ChangeNotifier {
     _errorMessage = null;
 
     try {
-      // 1. Simulate Network Latency
-      await Future.delayed(const Duration(milliseconds: 800));
-      
-      // 2. Simulate AI/Security Check (Update message for UI animation)
-      _updateLoadingMessage("Verifying Credentials & Biometrics...");
-      await Future.delayed(const Duration(milliseconds: 1000));
+      final User user = await _apiService.login(email, password);
+      _updateLoadingMessage("Access Granted. Decrypting Workspace...");
 
-      // 3. Validation
-      if (email.isNotEmpty && password.isNotEmpty) {
-        _updateLoadingMessage("Access Granted. Decrypting Workspace...");
-        await Future.delayed(const Duration(milliseconds: 600)); // Short delay to read "Access Granted"
-
-        _status = AuthStatus.authenticated;
-        _userEmail = email;
-        _securityClearanceLevel = "Level 5 (Admin)"; // Mocking a high-level user
-        notifyListeners();
-        return true;
-      } else {
-        throw Exception("Invalid Credentials Provided");
-      }
+      _status = AuthStatus.authenticated;
+      _userEmail = user.email;
+      _companyName = user.companyName;
+      _securityClearanceLevel = "Level 5 (Admin)";
+      notifyListeners();
+      return true;
     } catch (e) {
       _setError("Security Mismatch: ${e.toString().replaceAll('Exception: ', '')}");
       return false;
