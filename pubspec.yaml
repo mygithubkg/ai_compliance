@@ -34,6 +34,7 @@ dependencies:
   glassmorphism: ^3.0.0 # For the frosted glass effect
   lucide_icons: ^0.257.0  # Modern, clean icons
   provider: ^6.0.0      # Simple state management
+  flutter_animate: ^4.2.0
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.

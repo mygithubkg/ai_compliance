@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../app_theme.dart';
-import '../widgets/glass_card.dart';
-import '../providers/auth_provider.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'dart:ui';
+
+import '../providers/auth_provider.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({Key? key}) : super(key: key);
@@ -12,19 +14,36 @@ class AuthScreen extends StatefulWidget {
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends State<AuthScreen> {
+class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  
+
   bool _isLogin = true;
-  bool _isLoading = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
+  // -- THEME PALETTE --
+  final Color _bgDark = const Color(0xFF02040A); // Deepest Blue-Black (not flat black)
+  final Color _accentCyan = const Color(0xFF00F0FF);
+  final Color _accentPurple = const Color(0xFFBC13FE);
+  
+  late AnimationController _gridController;
+
+  @override
+  void initState() {
+    super.initState();
+    // Continual movement for the grid background
+    _gridController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 20),
+    )..repeat();
+  }
+
   @override
   void dispose() {
+    _gridController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -33,12 +52,12 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _handleSubmit() async {
     if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _isLoading = true);
+    FocusScope.of(context).unfocus();
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    bool success = false;
-
+    
+    // Trigger logic
+    bool success;
     if (_isLogin) {
       success = await authProvider.login(
         _emailController.text.trim(),
@@ -52,22 +71,19 @@ class _AuthScreenState extends State<AuthScreen> {
       );
     }
 
-    setState(() => _isLoading = false);
-
     if (success && mounted) {
-      // Navigate based on onboarding status
       if (authProvider.isOnboardingComplete) {
         Navigator.of(context).pushReplacementNamed('/dashboard');
       } else {
         Navigator.of(context).pushReplacementNamed('/onboarding');
       }
-    } else if (mounted) {
+    } else if (mounted && authProvider.errorMessage != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_isLogin
-              ? 'Invalid email or password'
-              : 'Signup failed. Please try again.'),
-          backgroundColor: AppTheme.error,
+          content: Text("ERROR: ${authProvider.errorMessage}",
+              style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.bold)),
+          backgroundColor: const Color(0xFFFF2A6D),
+          behavior: SnackBarBehavior.floating,
         ),
       );
     }
@@ -75,275 +91,391 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+    final isLoading = authProvider.isLoading;
+
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 40),
-              // Logo/Icon
-              Icon(
-                LucideIcons.shield,
-                size: 64,
-                color: AppTheme.primaryAccent,
-              ),
-              const SizedBox(height: 24),
-              // Title
-              Text(
-                'Sentinel',
-                style: Theme.of(context).textTheme.displayMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _isLogin ? 'Welcome back' : 'Create your account',
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: AppTheme.textBody.withOpacity(0.7),
+      backgroundColor: _bgDark,
+      body: Stack(
+        children: [
+          // 1. DYNAMIC BACKGROUND LAYERS
+          // A. The Moving Perspective Grid (Floor)
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: _gridController,
+              builder: (context, child) {
+                return CustomPaint(
+                  painter: RetroGridPainter(offset: _gridController.value),
+                  size: Size.infinite,
+                );
+              },
+            ),
+          ),
+
+          // B. Ambient Glowing Orbs (The "Aurora")
+          // Cyan Orb
+          Positioned(
+            top: -100,
+            left: -100,
+            child: Container(
+              width: 600,
+              height: 600,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [_accentCyan.withOpacity(0.2), Colors.transparent],
+                  stops: const [0.0, 0.7],
                 ),
-                textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 40),
-              // Form Card
-              GlassCard(
-                padding: const EdgeInsets.all(24),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Email Field
-                      TextFormField(
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        style: Theme.of(context).textTheme.bodyLarge,
-                        decoration: InputDecoration(
-                          labelText: 'Email',
-                          prefixIcon: Icon(
-                            LucideIcons.mail,
-                            color: AppTheme.primaryAccent,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppTheme.textBody.withOpacity(0.3),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppTheme.textBody.withOpacity(0.3),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppTheme.primaryAccent,
-                              width: 2,
-                            ),
-                          ),
-                          labelStyle: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please enter your email';
-                          }
-                          if (!value.contains('@')) {
-                            return 'Please enter a valid email';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                      // Password Field
-                      TextFormField(
-                        controller: _passwordController,
-                        obscureText: _obscurePassword,
-                        style: Theme.of(context).textTheme.bodyLarge,
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          prefixIcon: Icon(
-                            LucideIcons.lock,
-                            color: AppTheme.primaryAccent,
-                          ),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscurePassword
-                                  ? LucideIcons.eyeOff
-                                  : LucideIcons.eye,
-                              color: AppTheme.textBody.withOpacity(0.5),
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _obscurePassword = !_obscurePassword;
-                              });
-                            },
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppTheme.textBody.withOpacity(0.3),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppTheme.textBody.withOpacity(0.3),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppTheme.primaryAccent,
-                              width: 2,
-                            ),
-                          ),
-                          labelStyle: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please enter your password';
-                          }
-                          if (value.length < 6) {
-                            return 'Password must be at least 6 characters';
-                          }
-                          return null;
-                        },
-                      ),
-                      // Confirm Password (only for signup)
-                      if (!_isLogin) ...[
-                        const SizedBox(height: 20),
-                        TextFormField(
-                          controller: _confirmPasswordController,
-                          obscureText: _obscureConfirmPassword,
-                          style: Theme.of(context).textTheme.bodyLarge,
-                          decoration: InputDecoration(
-                            labelText: 'Confirm Password',
-                            prefixIcon: Icon(
-                              LucideIcons.lock,
-                              color: AppTheme.primaryAccent,
-                            ),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscureConfirmPassword
-                                    ? LucideIcons.eyeOff
-                                    : LucideIcons.eye,
-                                color: AppTheme.textBody.withOpacity(0.5),
-                              ),
-                              onPressed: () {
-                                setState(() {
-                                  _obscureConfirmPassword = !_obscureConfirmPassword;
-                                });
-                              },
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(
-                                color: AppTheme.textBody.withOpacity(0.3),
-                              ),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(
-                                color: AppTheme.textBody.withOpacity(0.3),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(
-                                color: AppTheme.primaryAccent,
-                                width: 2,
-                              ),
-                            ),
-                            labelStyle: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Please confirm your password';
-                            }
-                            if (value != _passwordController.text) {
-                              return 'Passwords do not match';
-                            }
-                            return null;
-                          },
-                        ),
+            ).animate(onPlay: (c) => c.repeat(reverse: true))
+             .scale(duration: 4.seconds, begin: const Offset(1,1), end: const Offset(1.2, 1.2)),
+          ),
+          
+          // Purple Orb (Bottom Right)
+          Positioned(
+            bottom: -150,
+            right: -100,
+            child: Container(
+              width: 500,
+              height: 500,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [_accentPurple.withOpacity(0.15), Colors.transparent],
+                  stops: const [0.0, 0.7],
+                ),
+              ),
+            ).animate(onPlay: (c) => c.repeat(reverse: true))
+             .scale(duration: 5.seconds, delay: 1.seconds, begin: const Offset(1,1), end: const Offset(1.3, 1.3)),
+          ),
+
+          // 2. MAIN INTERFACE
+          Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Icon Glitch Effect
+                  Icon(LucideIcons.shieldCheck, size: 72, color: _accentCyan)
+                      .animate(onPlay: (c) => c.repeat(period: 3.seconds))
+                      .shimmer(duration: 1.seconds, color: Colors.white)
+                      .then(delay: 2.seconds), // Pause between shimmers
+                  
+                  const SizedBox(height: 20),
+                  
+                  // Title with Spacing
+                  Text(
+                    'SENTINEL',
+                    style: GoogleFonts.exo2(
+                      fontSize: 42,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 8,
+                      color: Colors.white,
+                      shadows: [
+                        BoxShadow(color: _accentCyan.withOpacity(0.6), blurRadius: 20, spreadRadius: 0),
                       ],
-                      const SizedBox(height: 32),
-                      // Submit Button
-                      ElevatedButton(
-                        onPressed: _isLoading ? null : _handleSubmit,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primaryAccent,
-                          foregroundColor: AppTheme.background,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 0,
-                        ),
-                        child: _isLoading
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    AppTheme.background,
-                                  ),
-                                ),
-                              )
-                            : Text(
-                                _isLogin ? 'Sign In' : 'Sign Up',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelLarge
-                                    ?.copyWith(
-                                  color: AppTheme.background,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                      ),
-                      const SizedBox(height: 24),
-                      // Toggle Login/Signup
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                    ),
+                  ),
+                  Text(
+                    'AI INTEGRITY PROTOCOL',
+                    style: GoogleFonts.jetBrainsMono(
+                      fontSize: 12,
+                      color: _accentCyan.withOpacity(0.7),
+                      letterSpacing: 4,
+                    ),
+                  ),
+
+                  const SizedBox(height: 50),
+
+                  // 3. THE "HOLO-GLASS" CONTAINER
+                  _buildHoloCard(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 500),
+                      padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 40),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            _isLogin
-                                ? "Don't have an account? "
-                                : 'Already have an account? ',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              setState(() {
-                                _isLogin = !_isLogin;
-                                _formKey.currentState?.reset();
-                              });
-                            },
-                            child: Text(
-                              _isLogin ? 'Sign Up' : 'Sign In',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(
-                                color: AppTheme.primaryAccent,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
+                          if (isLoading)
+                             _buildTerminalLoader(authProvider.loadingMessage)
+                          else
+                             _buildFormContent(),
                         ],
                       ),
-                    ],
+                    ),
                   ),
+                ],
+              ),
+            ),
+          ),
+
+          // 3. SCANLINES OVERLAY (Retro Monitor Effect)
+          IgnorePointer(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.black.withOpacity(0.1),
+                    Colors.transparent
+                  ],
+                  stops: const [0.0, 0.5, 1.0],
                 ),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // -- WIDGETS --
+
+  Widget _buildFormContent() {
+    return Form(
+      key: _formKey,
+      child: Column(
+        children: [
+          // Header Switcher
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                _isLogin ? "USER AUTHENTICATION" : "AGENT REGISTRATION",
+                style: GoogleFonts.exo2(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const SizedBox(height: 30),
+
+          // Inputs
+          _buildNeonInput(
+            controller: _emailController,
+            label: "IDENTITY",
+            icon: LucideIcons.scanLine,
+            hint: "Enter Agent ID (Email)",
+          ),
+          const SizedBox(height: 20),
+          _buildNeonInput(
+            controller: _passwordController,
+            label: "PASSKEY",
+            icon: LucideIcons.lock,
+            isPassword: true,
+            obscureText: _obscurePassword,
+            onToggle: () => setState(() => _obscurePassword = !_obscurePassword),
+          ),
+
+          AnimatedSize(
+            duration: 300.ms,
+            child: !_isLogin 
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 20),
+                  child: _buildNeonInput(
+                    controller: _confirmPasswordController,
+                    label: "CONFIRM PASSKEY",
+                    icon: LucideIcons.checkCircle,
+                    isPassword: true,
+                    obscureText: _obscureConfirmPassword,
+                    onToggle: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                    validator: (v) => v != _passwordController.text ? "Passkeys do not match" : null,
+                  ),
+                )
+              : const SizedBox.shrink(),
+          ),
+
+          const SizedBox(height: 40),
+
+          // Action Button
+          Container(
+            decoration: BoxDecoration(
+              boxShadow: [
+                BoxShadow(color: _accentCyan.withOpacity(0.4), blurRadius: 20, offset: const Offset(0, 5))
+              ]
+            ),
+            width: double.infinity,
+            height: 55,
+            child: ElevatedButton(
+              onPressed: _handleSubmit,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _accentCyan,
+                foregroundColor: Colors.black,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)), // Sharp corners for tech feel
+              ),
+              child: Text(
+                _isLogin ? "INITIATE SESSION" : "ESTABLISH LINK",
+                style: GoogleFonts.exo2(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 1),
+              ),
+            ),
+          ).animate().shimmer(duration: 2.seconds, delay: 1.seconds),
+
+          const SizedBox(height: 20),
+
+          // Footer Toggle
+          TextButton(
+            onPressed: () {
+              setState(() {
+                _isLogin = !_isLogin;
+                _formKey.currentState?.reset();
+              });
+            },
+            child: Text(
+              _isLogin ? "[ CREATE NEW PROFILE ]" : "[ BACK TO LOGIN ]",
+              style: GoogleFonts.jetBrainsMono(color: Colors.white54, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // The Holographic Glass Container
+  Widget _buildHoloCard({required Widget child}) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.black.withOpacity(0.4), // Darker base for contrast
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withOpacity(0.1), width: 1),
+            boxShadow: [
+              // Subtle Inner Glow via BoxShadow hack not possible easily in flutter, 
+              // using Outer shadow to simulate depth
+              BoxShadow(color: Colors.black.withOpacity(0.5), blurRadius: 20, spreadRadius: 5),
+            ],
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Colors.white.withOpacity(0.1),
+                Colors.white.withOpacity(0.05),
+                Colors.transparent,
+              ],
+            ),
+          ),
+          child: Stack(
+            children: [
+              // Top Highlight Line
+              Positioned(top: 0, left: 0, right: 0, height: 1, 
+                child: Container(color: Colors.white.withOpacity(0.3))),
+              child,
             ],
           ),
         ),
       ),
     );
   }
+
+  // Styled Input Field
+  Widget _buildNeonInput({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    String? hint,
+    bool isPassword = false,
+    bool obscureText = false,
+    VoidCallback? onToggle,
+    String? Function(String?)? validator,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: GoogleFonts.jetBrainsMono(color: _accentCyan, fontSize: 10, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: controller,
+          obscureText: obscureText,
+          style: GoogleFonts.exo2(color: Colors.white, fontSize: 16),
+          validator: validator ?? (val) => (val == null || val.isEmpty) ? "Required" : null,
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: GoogleFonts.exo2(color: Colors.white24),
+            prefixIcon: Icon(icon, color: Colors.white54, size: 20),
+            suffixIcon: isPassword 
+              ? IconButton(icon: Icon(obscureText ? LucideIcons.eyeOff : LucideIcons.eye, color: Colors.white38), onPressed: onToggle) 
+              : null,
+            filled: true,
+            fillColor: Colors.white.withOpacity(0.05),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(4), borderSide: BorderSide.none),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(4), 
+              borderSide: BorderSide(color: Colors.white.withOpacity(0.1))
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(4), 
+              borderSide: BorderSide(color: _accentCyan, width: 1)
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(4),
+              borderSide: BorderSide(color: const Color(0xFFFF2A6D)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTerminalLoader(String msg) {
+    return Column(
+      children: [
+        SizedBox(
+          height: 100, width: 100,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              const CircularProgressIndicator(color: Color(0xFF00F0FF)),
+              Icon(LucideIcons.cpu, color: _accentCyan, size: 40).animate(onPlay: (c)=>c.repeat()).fadeIn().fadeOut(),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text(msg, style: GoogleFonts.jetBrainsMono(color: _accentCyan)),
+      ],
+    );
+  }
+}
+
+// -- CUSTOM PAINTERS FOR BACKGROUND --
+
+class RetroGridPainter extends CustomPainter {
+  final double offset;
+  RetroGridPainter({required this.offset});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFF00F0FF).withOpacity(0.15)
+      ..strokeWidth = 1
+      ..style = PaintingStyle.stroke;
+
+    // Draw Vertical Lines (Perspective)
+    final centerX = size.width / 2;
+    for (double i = -1; i <= 1; i += 0.1) {
+      // Simple perspective simulation
+      final x = centerX + (i * size.width);
+      canvas.drawLine(Offset(centerX, 0), Offset(x, size.height), paint);
+    }
+
+    // Draw Horizontal Lines (Moving down)
+    final spacing = 40.0;
+    final totalLines = size.height / spacing;
+    
+    for (int i = 0; i < totalLines * 2; i++) {
+      final y = ((i * spacing) + (offset * spacing * 4)) % (size.height * 1.5);
+      if (y < size.height) {
+        // Fade out near top (horizon)
+        paint.color = const Color(0xFF00F0FF).withOpacity(
+          0.15 * (y / size.height).clamp(0.0, 1.0)
+        );
+        canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant RetroGridPainter oldDelegate) => oldDelegate.offset != offset;
 }

@@ -1,6 +1,19 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
-import '../app_theme.dart';
-import '../widgets/scan_result_card.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+
+import '../widgets/visual_components.dart';
+
+// -- THEME CONSTANTS --
+const Color _bgDark = Color(0xFF02040A);
+const Color _accentPurple = Color(0xFFBC13FE);
+const Color _accentRed = Color(0xFFFF2A6D);
 
 class DeepfakeScreen extends StatefulWidget {
   const DeepfakeScreen({Key? key}) : super(key: key);
@@ -9,253 +22,248 @@ class DeepfakeScreen extends StatefulWidget {
   State<DeepfakeScreen> createState() => _DeepfakeScreenState();
 }
 
-class _DeepfakeScreenState extends State<DeepfakeScreen>
-    with SingleTickerProviderStateMixin {
-  String selectedFileType = 'Video'; // Default selection
+class _DeepfakeScreenState extends State<DeepfakeScreen> with TickerProviderStateMixin {
+  String selectedFileType = 'Video';
   bool _showResults = false;
+  bool _isDecoding = false;
+  double _score = 82;
+  bool _isFake = false;
+  List<String> _matrixLines = const [];
+  
   late AnimationController _pulseController;
-  late Animation<double> _pulseAnimation;
+  late AnimationController _scannerController;
+  Timer? _matrixTimer;
 
   @override
   void initState() {
     super.initState();
-    // Setup breathing/pulsing animation
     _pulseController = AnimationController(
-      duration: const Duration(milliseconds: 2000),
+      duration: const Duration(seconds: 2),
       vsync: this,
     )..repeat(reverse: true);
 
-    _pulseAnimation = Tween<double>(begin: 0.3, end: 0.8).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
+    _scannerController = AnimationController(
+      duration: const Duration(seconds: 3),
+      vsync: this,
+    )..repeat();
   }
 
   @override
   void dispose() {
     _pulseController.dispose();
+    _scannerController.dispose();
+    _matrixTimer?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20.0),
-          child: _showResults ? _buildResultsView() : _buildUploadView(),
+      backgroundColor: _bgDark,
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [_bgDark, const Color(0xFF0A0F1E)],
+          ),
+        ),
+        child: SafeArea(
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                child: Column(
+                  children: [
+                    _buildHeader(),
+                    const SizedBox(height: 30),
+                    Expanded(
+                      child: _showResults 
+                        ? _buildResultsView() 
+                        : _buildUploadInterface(),
+                    ),
+                  ],
+                ),
+              ),
+              if (_isDecoding) _buildDecodingOverlay(),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildUploadView() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildHeader() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // Header
-        Text(
-          'Media Verification',
-          style: Theme.of(context).textTheme.displayMedium,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Upload Audio, Video, or Images for Deepfake analysis',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: Colors.grey),
-        ),
-        const SizedBox(height: 24),
-
-        // File Type Selector
-        _buildFileTypeSelector(),
-
-        const SizedBox(height: 24),
-
-        // Drop Zone (Centerpiece)
-        Expanded(child: _buildDropZone()),
-
-        const SizedBox(height: 24),
-
-        // Action Button
-        _buildActionButton(),
-      ],
-    );
-  }
-
-  Widget _buildResultsView() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Scan Results',
-              style: Theme.of(context).textTheme.displayMedium,
+              "MEDIA VERIFICATION",
+              style: GoogleFonts.exo2(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+                letterSpacing: 2,
+              ),
             ),
-            IconButton(
-              icon: const Icon(Icons.close, color: Colors.white),
-              onPressed: () {
-                setState(() {
-                  _showResults = false;
-                });
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-
-        // Results Card
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(
+            Row(
               children: [
-                const ScanResultCard(score: 98.5, isFake: false),
-                const SizedBox(height: 32),
-                SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      setState(() {
-                        _showResults = false;
-                      });
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.surface,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    child: Text(
-                      'SCAN ANOTHER FILE',
-                      style: TextStyle(
-                        fontFamily: 'Space Grotesk',
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
+                const Icon(LucideIcons.fingerprint, size: 12, color: _accentPurple),
+                const SizedBox(width: 6),
+                Text(
+                  "DEEPFAKE DETECTION ENGINE",
+                  style: GoogleFonts.jetBrainsMono(
+                    fontSize: 10,
+                    color: _accentPurple.withOpacity(0.8),
+                    letterSpacing: 1,
                   ),
                 ),
               ],
             ),
+          ],
+        ),
+        Container(
+          width: 40, height: 40,
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.05),
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white.withOpacity(0.1)),
           ),
+          child: const Icon(LucideIcons.history, color: Colors.white54, size: 20),
         ),
       ],
     );
   }
 
+  Widget _buildUploadInterface() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildFileTypeSelector(),
+        const SizedBox(height: 30),
+        Expanded(child: _buildDropZone()),
+        const SizedBox(height: 30),
+        _buildActionButton(),
+      ],
+    ).animate().fadeIn(duration: 500.ms).slideY(begin: 0.1, end: 0);
+  }
+
   Widget _buildFileTypeSelector() {
-    return Row(
-      children: ['Audio', 'Video', 'Image'].map((type) {
-        final isSelected = selectedFileType == type;
-        return Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+    final types = ['Video', 'Audio', 'Image'];
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withOpacity(0.05)),
+      ),
+      child: Row(
+        children: types.map((type) {
+          final isSelected = selectedFileType == type;
+          return Expanded(
             child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  selectedFileType = type;
-                });
-              },
+              onTap: () => setState(() => selectedFileType = type),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeInOut,
+                duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppTheme.secondary.withOpacity(0.2)
-                      : AppTheme.surface.withOpacity(0.4),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isSelected ? AppTheme.secondary : AppTheme.surface,
-                    width: 2,
-                  ),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: AppTheme.secondary.withOpacity(0.5),
-                            blurRadius: 12,
-                            spreadRadius: 0,
-                          ),
-                        ]
-                      : null,
+                  color: isSelected ? _accentPurple.withOpacity(0.2) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                  border: isSelected 
+                    ? Border.all(color: _accentPurple.withOpacity(0.5)) 
+                    : null,
                 ),
                 child: Center(
                   child: Text(
-                    type,
-                    style: TextStyle(
-                      fontFamily: 'Space Grotesk',
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                      color: isSelected ? AppTheme.secondary : Colors.grey,
+                    type.toUpperCase(),
+                    style: GoogleFonts.jetBrainsMono(
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      fontSize: 12,
+                      color: isSelected ? _accentPurple : Colors.white54,
+                      letterSpacing: 1,
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        );
-      }).toList(),
+          );
+        }).toList(),
+      ),
     );
   }
 
   Widget _buildDropZone() {
     return AnimatedBuilder(
-      animation: _pulseAnimation,
+      animation: _pulseController,
       builder: (context, child) {
-        return Center(
-          child: CustomPaint(
-            painter: DottedBorderPainter(
-              color: AppTheme.primaryAccent.withOpacity(_pulseAnimation.value),
-              strokeWidth: 3,
-              dashPattern: [12, 8],
-              borderRadius: 24,
-            ),
-            child: Container(
-              margin: const EdgeInsets.all(40),
-              width: double.infinity,
-              constraints: const BoxConstraints(minHeight: 300),
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            // Outer Glow Pulse
+            Container(
               decoration: BoxDecoration(
-                color: AppTheme.primaryAccent.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.cloud_upload_outlined,
-                    size: 80,
-                    color: AppTheme.primaryAccent.withOpacity(0.8),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Drag & drop or click to upload',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.textBody,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Supported: ${_getSupportedFormats()}',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12,
-                      color: Colors.grey,
-                    ),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: _accentPurple.withOpacity(0.1 + (_pulseController.value * 0.1)),
+                    blurRadius: 40,
+                    spreadRadius: -10,
                   ),
                 ],
               ),
             ),
-          ),
+            
+            // Main Container
+            CustomPaint(
+              painter: _TechBorderPainter(color: _accentPurple.withOpacity(0.5)),
+              child: Container(
+                width: double.infinity,
+                margin: const EdgeInsets.all(2), // Space for border
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0A0F1E).withOpacity(0.6),
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // Animated Icon
+                    Container(
+                      width: 100, height: 100,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: _accentPurple.withOpacity(0.05),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          RotationTransition(
+                            turns: _scannerController,
+                            child: const Icon(LucideIcons.scan, size: 50, color: Colors.white10),
+                          ),
+                          Icon(LucideIcons.cloud, size: 40, color: _accentPurple),
+                        ],
+                      ),
+                    ).animate(onPlay: (c) => c.repeat(reverse: true)).scale(begin: const Offset(1,1), end: const Offset(1.05, 1.05)),
+                    
+                    const SizedBox(height: 24),
+                    
+                    Text(
+                      "UPLOAD SOURCE MEDIA",
+                      style: GoogleFonts.exo2(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      "SUPPORTED: ${selectedFileType == 'Video' ? 'MP4, MOV, MKV' : selectedFileType == 'Audio' ? 'MP3, WAV, FLAC' : 'JPG, PNG, RAW'}",
+                      style: GoogleFonts.jetBrainsMono(color: Colors.white38, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -264,118 +272,283 @@ class _DeepfakeScreenState extends State<DeepfakeScreen>
   Widget _buildActionButton() {
     return SizedBox(
       width: double.infinity,
-      height: 56,
+      height: 60,
       child: ElevatedButton(
-        onPressed: () {
-          // Show the results view
-          setState(() {
-            _showResults = true;
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Analyzing $selectedFileType...'),
-              backgroundColor: AppTheme.primaryAccent.withOpacity(0.9),
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 2),
+        onPressed: _startDecoding,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: _accentPurple,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          elevation: 20,
+          shadowColor: _accentPurple.withOpacity(0.4),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(LucideIcons.scanLine, size: 20),
+            const SizedBox(width: 12),
+            Text(
+              "INITIATE ANALYSIS",
+              style: GoogleFonts.exo2(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1),
             ),
-          );
-        },
-        style:
-            ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryAccent,
-              foregroundColor: Colors.black,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              shadowColor: AppTheme.primaryAccent.withOpacity(0.6),
-            ).copyWith(
-              elevation: MaterialStateProperty.all(8),
-              shadowColor: MaterialStateProperty.all(
-                AppTheme.primaryAccent.withOpacity(0.6),
-              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // --- RESULTS VIEW ---
+  Widget _buildResultsView() {
+    return Column(
+      children: [
+        // Top Bar
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text("ANALYSIS COMPLETE", style: GoogleFonts.exo2(color: Colors.white, fontSize: 18)),
+            IconButton(
+              icon: const Icon(LucideIcons.x, color: Colors.white),
+              onPressed: () => setState(() => _showResults = false),
             ),
-        child: Text(
-          'INITIATE DEEP SCAN',
-          style: TextStyle(
-            fontFamily: 'Space Grotesk',
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            letterSpacing: 1.2,
+          ],
+        ),
+        const SizedBox(height: 20),
+        
+        // Result Card (Assuming you have this widget, styled it to fit)
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                _buildHoloResultCard(), // Custom wrapper around your result
+                const SizedBox(height: 30),
+                SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: OutlinedButton(
+                    onPressed: () => setState(() => _showResults = false),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: Colors.white.withOpacity(0.2)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: Text(
+                      "SCAN NEXT FILE",
+                      style: GoogleFonts.jetBrainsMono(color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ).animate().fadeIn().slideY(begin: 0.1, end: 0);
+  }
+
+  Widget _buildHoloResultCard() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.05),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _isFake ? _accentRed.withOpacity(0.5) : const Color(0xFF00FF94).withOpacity(0.5)),
+          ),
+          child: Column(
+            children: [
+              // Use your existing ScanResultCard here, or rebuild it
+              // For demo, I'll put a placeholder that matches style
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    Icon(
+                      _isFake ? LucideIcons.alertTriangle : LucideIcons.checkCircle,
+                      size: 64,
+                      color: _isFake ? _accentRed : const Color(0xFF00FF94),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      _isFake ? "DEEPFAKE DETECTED" : "MEDIA AUTHENTIC",
+                      style: GoogleFonts.exo2(
+                        fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      "CONFIDENCE SCORE: ${_score.toInt()}%",
+                      style: GoogleFonts.jetBrainsMono(
+                        color: _isFake ? _accentRed : const Color(0xFF00FF94),
+                        letterSpacing: 2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  String _getSupportedFormats() {
-    switch (selectedFileType) {
-      case 'Audio':
-        return 'MP3, WAV, AAC, FLAC';
-      case 'Video':
-        return 'MP4, AVI, MOV, MKV';
-      case 'Image':
-        return 'JPG, PNG, WEBP, GIF';
-      default:
-        return 'Multiple formats';
-    }
+  // --- DECODING OVERLAY ---
+  Widget _buildDecodingOverlay() {
+    return Positioned.fill(
+      child: Container(
+        color: Colors.black.withOpacity(0.85),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+          child: Center(
+            child: Container(
+              width: 300,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0A0F1E),
+                border: Border.all(color: _accentPurple.withOpacity(0.3)),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [BoxShadow(color: _accentPurple.withOpacity(0.2), blurRadius: 30)],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(color: _accentPurple),
+                  const SizedBox(height: 24),
+                  Text(
+                    "DECRYPTING NEURAL LAYERS",
+                    style: GoogleFonts.exo2(color: Colors.white, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    height: 100,
+                    child: ListView.builder(
+                      itemCount: _matrixLines.length,
+                      itemBuilder: (context, index) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Text(
+                            _matrixLines[index],
+                            style: GoogleFonts.jetBrainsMono(color: _accentPurple, fontSize: 10),
+                            maxLines: 1,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- LOGIC ---
+  void _startDecoding() {
+    final random = math.Random();
+    _matrixTimer?.cancel();
+
+    setState(() {
+      _isDecoding = true;
+      _showResults = false;
+      _matrixLines = _generateMatrixLines(random);
+    });
+
+    _matrixTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (!mounted) return;
+      setState(() {
+        _matrixLines.insert(0, _generateRandomLine(random));
+        if (_matrixLines.length > 8) _matrixLines.removeLast();
+      });
+    });
+
+    Future.delayed(const Duration(seconds: 3), () {
+      if (!mounted) return;
+      _matrixTimer?.cancel();
+      final generatedScore = 25 + random.nextInt(70);
+      final isFake = generatedScore < 50;
+
+      if (isFake) HapticFeedback.heavyImpact();
+
+      setState(() {
+        _score = generatedScore.toDouble();
+        _isFake = isFake;
+        _isDecoding = false;
+        _showResults = true;
+      });
+    });
+  }
+
+  List<String> _generateMatrixLines(math.Random random) {
+    return List.generate(5, (_) => _generateRandomLine(random));
+  }
+
+  String _generateRandomLine(math.Random random) {
+    final codes = ['0x${random.nextInt(999).toRadixString(16)}', 'ERR_NULL', 'VEC_4', 'TENSOR_FLOW'];
+    return "> ${codes[random.nextInt(codes.length)]} ... [${random.nextInt(99)}%]";
   }
 }
 
-// Custom painter for dotted border
-class DottedBorderPainter extends CustomPainter {
+// --- PAINTERS ---
+class _TechBorderPainter extends CustomPainter {
   final Color color;
-  final double strokeWidth;
-  final List<double> dashPattern;
-  final double borderRadius;
-
-  DottedBorderPainter({
-    required this.color,
-    required this.strokeWidth,
-    required this.dashPattern,
-    required this.borderRadius,
-  });
+  _TechBorderPainter({required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
-      ..strokeWidth = strokeWidth
-      ..style = PaintingStyle.stroke;
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
 
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(0, 0, size.width, size.height),
-          Radius.circular(borderRadius),
-        ),
-      );
+    final path = Path();
+    final r = 24.0; // Radius matches container
+    final w = size.width;
+    final h = size.height;
+    final dash = 20.0;
 
-    _drawDashedPath(canvas, path, paint);
-  }
+    // Corners
+    // Top Left
+    path.moveTo(0, dash);
+    path.lineTo(0, r);
+    path.arcToPoint(Offset(r, 0), radius: Radius.circular(r), clockwise: true);
+    path.lineTo(dash + r, 0);
 
-  void _drawDashedPath(Canvas canvas, Path path, Paint paint) {
-    final dashWidth = dashPattern[0];
-    final dashSpace = dashPattern[1];
-    var distance = 0.0;
+    // Top Right
+    path.moveTo(w - dash - r, 0);
+    path.lineTo(w - r, 0);
+    path.arcToPoint(Offset(w, r), radius: Radius.circular(r), clockwise: true);
+    path.lineTo(w, dash + r);
 
-    for (final metric in path.computeMetrics()) {
-      while (distance < metric.length) {
-        final start = metric.getTangentForOffset(distance);
-        final end = metric.getTangentForOffset(distance + dashWidth);
-        if (start != null && end != null) {
-          canvas.drawLine(start.position, end.position, paint);
-        }
-        distance += dashWidth + dashSpace;
-      }
-      distance = 0.0;
-    }
+    // Bottom Right
+    path.moveTo(w, h - dash - r);
+    path.lineTo(w, h - r);
+    path.arcToPoint(Offset(w - r, h), radius: Radius.circular(r), clockwise: true);
+    path.lineTo(w - dash - r, h);
+
+    // Bottom Left
+    path.moveTo(dash + r, h);
+    path.lineTo(r, h);
+    path.arcToPoint(Offset(0, h - r), radius: Radius.circular(r), clockwise: true);
+    path.lineTo(0, h - dash - r);
+
+    canvas.drawPath(path, paint);
+
+    // Dashed lines in between
+    final dashPaint = Paint()
+      ..color = color.withOpacity(0.3)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    
+    // Simple dash logic for spaces
+    canvas.drawLine(Offset(dash + r + 10, 0), Offset(w - dash - r - 10, 0), dashPaint);
+    canvas.drawLine(Offset(0, dash + r + 10), Offset(0, h - dash - r - 10), dashPaint);
+    canvas.drawLine(Offset(w, dash + r + 10), Offset(w, h - dash - r - 10), dashPaint);
+    canvas.drawLine(Offset(dash + r + 10, h), Offset(w - dash - r - 10, h), dashPaint);
   }
 
   @override
-  bool shouldRepaint(DottedBorderPainter oldDelegate) {
-    return oldDelegate.color != color ||
-        oldDelegate.strokeWidth != strokeWidth ||
-        oldDelegate.borderRadius != borderRadius;
-  }
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -1,210 +1,350 @@
-import 'package:flutter/material.dart';
-import '../app_theme.dart';
-import '../widgets/glass_card.dart';
+import 'dart:ui';
 
-class ReportScreen extends StatelessWidget {
+import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+
+import '../widgets/visual_components.dart'; 
+
+// -- THEME CONSTANTS --
+const Color _bgDark = Color(0xFF02040A);
+const Color _accentCyan = Color(0xFF00F0FF);
+const Color _accentRed = Color(0xFFFF2A6D);
+const Color _accentPurple = Color(0xFFBC13FE);
+
+class ReportScreen extends StatefulWidget {
   const ReportScreen({Key? key}) : super(key: key);
 
-  // Mock data for audit logs
-  static final List<Map<String, dynamic>> _mockLogs = [
+  @override
+  State<ReportScreen> createState() => _ReportScreenState();
+}
+
+class _ReportScreenState extends State<ReportScreen> {
+  // Mock Data
+  final List<Map<String, dynamic>> _logs = [
     {
       'fileName': 'ceo_voice_msg.mp3',
       'fileType': 'audio',
-      'date': 'Oct 24 • 14:02',
+      'date': '14:02',
       'status': 'threat',
+      'id': 'LOG_8922',
     },
     {
       'fileName': 'marketing_video.mp4',
       'fileType': 'video',
-      'date': 'Oct 23 • 09:15',
+      'date': '09:15',
       'status': 'clean',
+      'id': 'LOG_8921',
     },
     {
       'fileName': 'profile_image.jpg',
       'fileType': 'image',
-      'date': 'Oct 22 • 16:44',
+      'date': 'YESTERDAY',
       'status': 'clean',
+      'id': 'LOG_8920',
     },
     {
       'fileName': 'interview_audio.wav',
       'fileType': 'audio',
-      'date': 'Oct 21 • 11:30',
+      'date': 'OCT 21',
       'status': 'threat',
+      'id': 'LOG_8919',
     },
     {
       'fileName': 'presentation_clip.mov',
       'fileType': 'video',
-      'date': 'Oct 20 • 08:22',
+      'date': 'OCT 20',
       'status': 'clean',
+      'id': 'LOG_8918',
     },
     {
       'fileName': 'suspicious_deepfake.mp4',
       'fileType': 'video',
-      'date': 'Oct 19 • 19:51',
+      'date': 'OCT 19',
       'status': 'threat',
+      'id': 'LOG_8917',
     },
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header
-            _buildHeader(context),
-            const SizedBox(height: 24),
+      backgroundColor: _bgDark,
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment.center,
+            radius: 1.5,
+            colors: [
+              _accentPurple.withOpacity(0.1),
+              _bgDark,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              _buildHeader(),
+              _buildStatsRow(),
+              const SizedBox(height: 20),
+              _buildSearchTerminal(),
+              const SizedBox(height: 10),
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                  itemCount: _logs.length,
+                  itemBuilder: (context, index) {
+                    return _buildTimelineItem(_logs[index], index, index == _logs.length - 1);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
-            // Log List
-            Expanded(child: _buildLogList()),
+  // --- HEADER ---
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "SECURITY LEDGER",
+                style: GoogleFonts.exo2(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                  letterSpacing: 2,
+                ),
+              ),
+              Row(
+                children: [
+                  const Icon(LucideIcons.database, size: 12, color: _accentPurple),
+                  const SizedBox(width: 6),
+                  Text(
+                    "ENCRYPTED DATABASE // ACCESS GRANTED",
+                    style: GoogleFonts.jetBrainsMono(
+                      fontSize: 10,
+                      color: _accentPurple.withOpacity(0.8),
+                      letterSpacing: 1,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white.withOpacity(0.1)),
+            ),
+            child: const Icon(LucideIcons.slidersHorizontal, color: Colors.white, size: 20),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- STATS ROW ---
+  Widget _buildStatsRow() {
+    return Container(
+      height: 80,
+      margin: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F172A).withOpacity(0.6),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withOpacity(0.05)),
+      ),
+      child: Row(
+        children: [
+          _buildStatItem("TOTAL SCANS", "1,240", Colors.white),
+          _buildVerticalDivider(),
+          _buildStatItem("THREATS DETECTED", "42", _accentRed),
+          _buildVerticalDivider(),
+          _buildStatItem("SAFE FILES", "1,198", _accentCyan),
+        ],
+      ),
+    ).animate().fadeIn(delay: 200.ms).slideY(begin: 0.2, end: 0);
+  }
+
+  Widget _buildStatItem(String label, String value, Color color) {
+    return Expanded(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(value, style: GoogleFonts.exo2(fontSize: 20, fontWeight: FontWeight.bold, color: color)),
+          Text(label, style: GoogleFonts.jetBrainsMono(fontSize: 8, color: Colors.white38)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVerticalDivider() {
+    return Container(width: 1, height: 40, color: Colors.white.withOpacity(0.1));
+  }
+
+  // --- SEARCH TERMINAL ---
+  Widget _buildSearchTerminal() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        height: 50,
+        decoration: BoxDecoration(
+          color: Colors.black.withOpacity(0.3),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: _accentCyan.withOpacity(0.3)),
+        ),
+        child: Row(
+          children: [
+            Text(">", style: GoogleFonts.jetBrainsMono(color: _accentCyan, fontWeight: FontWeight.bold)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                "QUERY_LOG_DATABASE...",
+                style: GoogleFonts.jetBrainsMono(color: _accentCyan.withOpacity(0.5)),
+              ).animate(onPlay: (c) => c.repeat()).fadeIn(duration: 1.seconds).fadeOut(duration: 1.seconds),
+            ),
+            const Icon(LucideIcons.search, size: 18, color: _accentCyan),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text('Audit Logs', style: Theme.of(context).textTheme.displayMedium),
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppTheme.surface.withOpacity(0.5),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.surface, width: 1),
-            ),
-            child: IconButton(
-              icon: Icon(Icons.filter_list, color: AppTheme.textBody, size: 20),
-              onPressed: () {
-                // TODO: Implement filter functionality
-              },
-              padding: EdgeInsets.zero,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLogList() {
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      itemCount: _mockLogs.length,
-      itemBuilder: (context, index) {
-        final log = _mockLogs[index];
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8.0),
-          child: _buildLogItem(log),
-        );
-      },
-    );
-  }
-
-  Widget _buildLogItem(Map<String, dynamic> log) {
+  // --- TIMELINE ITEM ---
+  Widget _buildTimelineItem(Map<String, dynamic> log, int index, bool isLast) {
     final isThreat = log['status'] == 'threat';
-    final statusColor = isThreat ? AppTheme.error : AppTheme.primaryAccent;
-    final statusText = isThreat ? 'THREAT' : 'CLEAN';
+    final color = isThreat ? _accentRed : _accentCyan;
 
-    return GlassCard(
-      padding: const EdgeInsets.all(16),
-      height: 80,
+    return IntrinsicHeight(
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Leading Icon
-          _buildLeadingIcon(log['fileType']),
-          const SizedBox(width: 16),
-
-          // Title and Subtitle
-          Expanded(
+          // 1. Timeline Graphic
+          SizedBox(
+            width: 50,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  log['fileName'],
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: AppTheme.textHeadline,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Text(
                   log['date'],
-                  style: TextStyle(
-                    fontFamily: 'JetBrains Mono',
-                    fontSize: 11,
-                    color: Colors.grey,
+                  style: GoogleFonts.jetBrainsMono(fontSize: 10, color: Colors.white38, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  width: 12, height: 12,
+                  decoration: BoxDecoration(
+                    color: _bgDark,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: color, width: 2),
+                    boxShadow: [BoxShadow(color: color.withOpacity(0.5), blurRadius: 8)],
                   ),
+                ),
+                Expanded(
+                  child: isLast 
+                    ? const SizedBox.shrink() 
+                    : Container(width: 2, color: color.withOpacity(0.2)),
                 ),
               ],
             ),
           ),
-
+          
           const SizedBox(width: 12),
 
-          // Trailing Status Badge
-          _buildStatusBadge(statusText, statusColor),
+          // 2. The Card
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.03),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.white.withOpacity(0.05)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: color.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            _getFileIcon(log['fileType']),
+                            color: color,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                log['fileName'],
+                                style: GoogleFonts.exo2(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  Text(
+                                    log['id'],
+                                    style: GoogleFonts.jetBrainsMono(color: Colors.white38, fontSize: 10),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: color.withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(4),
+                                      border: Border.all(color: color.withOpacity(0.3)),
+                                    ),
+                                    child: Text(
+                                      log['status'].toString().toUpperCase(),
+                                      style: GoogleFonts.jetBrainsMono(color: color, fontSize: 8, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(LucideIcons.chevronRight, color: Colors.white24, size: 16),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
-    );
+    ).animate().fadeIn(delay: (100 * index).ms).slideX(begin: 0.1, end: 0);
   }
 
-  Widget _buildLeadingIcon(String fileType) {
-    IconData icon;
-    switch (fileType) {
-      case 'audio':
-        icon = Icons.mic;
-        break;
-      case 'video':
-        icon = Icons.videocam;
-        break;
-      case 'image':
-        icon = Icons.image;
-        break;
-      default:
-        icon = Icons.insert_drive_file;
+  IconData _getFileIcon(String type) {
+    switch (type) {
+      case 'audio': return LucideIcons.mic;
+      case 'video': return LucideIcons.video;
+      case 'image': return LucideIcons.image;
+      default: return LucideIcons.file;
     }
-
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        color: AppTheme.surface.withOpacity(0.6),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Icon(icon, color: Colors.white.withOpacity(0.5), size: 20),
-    );
-  }
-
-  Widget _buildStatusBadge(String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color, width: 1),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontFamily: 'JetBrains Mono',
-          fontWeight: FontWeight.bold,
-          fontSize: 10,
-          color: color,
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
   }
 }
