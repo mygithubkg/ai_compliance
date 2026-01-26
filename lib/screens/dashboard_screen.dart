@@ -27,45 +27,50 @@ class DashboardScreen extends StatelessWidget {
   const DashboardScreen({Key? key}) : super(key: key);
 
   // Mock news feed data
-  final List<NewsItem> _newsItems = const [
+  static final List<NewsItem> _newsItems = [
     NewsItem(
       id: '1',
       title: 'New GDPR Regulation Update',
-      description: 'European Union announces new data protection requirements affecting AI systems. Companies must update compliance protocols by Q2 2026.',
+      description:
+          'European Union announces new data protection requirements affecting AI systems. Companies must update compliance protocols by Q2 2026.',
       severity: Severity.high,
-      timestamp: null, // Will be set dynamically
+      timestamp: DateTime.now().subtract(const Duration(hours: 2)),
       category: 'Regulation',
     ),
     NewsItem(
       id: '2',
       title: 'AI Bias Detection Tool Released',
-      description: 'New open-source tool helps identify and mitigate bias in machine learning models. Recommended for all compliance teams.',
+      description:
+          'New open-source tool helps identify and mitigate bias in machine learning models. Recommended for all compliance teams.',
       severity: Severity.medium,
-      timestamp: null,
+      timestamp: DateTime.now().subtract(const Duration(hours: 5)),
       category: 'Tool',
     ),
     NewsItem(
       id: '3',
       title: 'Industry Best Practices Update',
-      description: 'Updated guidelines for AI transparency and explainability. Review recommended for all stakeholders.',
+      description:
+          'Updated guidelines for AI transparency and explainability. Review recommended for all stakeholders.',
       severity: Severity.low,
-      timestamp: null,
+      timestamp: DateTime.now().subtract(const Duration(days: 1)),
       category: 'Guidelines',
     ),
     NewsItem(
       id: '4',
       title: 'Security Vulnerability Patched',
-      description: 'Critical security update available for AI compliance frameworks. Immediate action required.',
+      description:
+          'Critical security update available for AI compliance frameworks. Immediate action required.',
       severity: Severity.high,
-      timestamp: null,
+      timestamp: DateTime.now().subtract(const Duration(hours: 8)),
       category: 'Security',
     ),
     NewsItem(
       id: '5',
       title: 'Quarterly Compliance Report Due',
-      description: 'Reminder: Quarterly compliance reports are due next week. Ensure all documentation is up to date.',
+      description:
+          'Reminder: Quarterly compliance reports are due next week. Ensure all documentation is up to date.',
       severity: Severity.medium,
-      timestamp: null,
+      timestamp: DateTime.now().subtract(const Duration(days: 2)),
       category: 'Reminder',
     ),
   ];
@@ -154,7 +159,7 @@ class DashboardScreen extends StatelessWidget {
                 itemBuilder: (context, index) {
                   final item = newsWithTimestamps[index];
                   final severityColor = _getSeverityColor(item.severity);
-                  
+
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 16),
                     child: GlassCard(
@@ -197,9 +202,9 @@ class DashboardScreen extends StatelessWidget {
                                           .textTheme
                                           .labelMedium
                                           ?.copyWith(
-                                        color: severityColor,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                            color: severityColor,
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                     ),
                                   ],
                                 ),
@@ -220,8 +225,10 @@ class DashboardScreen extends StatelessWidget {
                                         .textTheme
                                         .labelSmall
                                         ?.copyWith(
-                                      color: AppTheme.textBody.withOpacity(0.5),
-                                    ),
+                                          color: AppTheme.textBody.withOpacity(
+                                            0.5,
+                                          ),
+                                        ),
                                   ),
                                   const SizedBox(width: 12),
                                   Icon(
@@ -236,8 +243,10 @@ class DashboardScreen extends StatelessWidget {
                                         .textTheme
                                         .labelSmall
                                         ?.copyWith(
-                                      color: AppTheme.textBody.withOpacity(0.5),
-                                    ),
+                                          color: AppTheme.textBody.withOpacity(
+                                            0.5,
+                                          ),
+                                        ),
                                   ),
                                 ],
                               ),
@@ -253,10 +262,11 @@ class DashboardScreen extends StatelessWidget {
                           // Description
                           Text(
                             item.description,
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: AppTheme.textBody.withOpacity(0.8),
-                              height: 1.5,
-                            ),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: AppTheme.textBody.withOpacity(0.8),
+                                  height: 1.5,
+                                ),
                           ),
                           const SizedBox(height: 16),
                           // Action Button
@@ -274,12 +284,8 @@ class DashboardScreen extends StatelessWidget {
                                 ),
                                 label: Text(
                                   'Learn More',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelMedium
-                                      ?.copyWith(
-                                    color: AppTheme.primaryAccent,
-                                  ),
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(color: AppTheme.primaryAccent),
                                 ),
                               ),
                             ],
