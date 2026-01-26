@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'app_theme.dart';
+import 'providers/auth_provider.dart';
+import 'screens/auth_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/auditor_screen.dart';
 import 'screens/deepfake_screen.dart';
@@ -14,11 +18,39 @@ class SentinelApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Sentinel',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
-      home: const MainScreen(),
+    return ChangeNotifierProvider(
+      create: (_) => AuthProvider(),
+      child: MaterialApp(
+        title: 'Sentinel',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.darkTheme,
+        initialRoute: '/',
+        routes: {
+          '/': (context) => const AuthWrapper(),
+          '/onboarding': (context) => const OnboardingScreen(),
+          '/dashboard': (context) => const MainScreen(),
+        },
+      ),
+    );
+  }
+}
+
+class AuthWrapper extends StatelessWidget {
+  const AuthWrapper({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AuthProvider>(
+      builder: (context, authProvider, _) {
+        // Check authentication and onboarding status
+        if (!authProvider.isAuthenticated) {
+          return const AuthScreen();
+        } else if (!authProvider.isOnboardingComplete) {
+          return const OnboardingScreen();
+        } else {
+          return const MainScreen();
+        }
+      },
     );
   }
 }
