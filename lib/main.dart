@@ -3,6 +3,7 @@ import 'app_theme.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/auditor_screen.dart';
 import 'screens/deepfake_screen.dart';
+import 'screens/report_screen.dart';
 import 'screens/settings_screen.dart';
 
 void main() {
@@ -37,6 +38,7 @@ class _MainScreenState extends State<MainScreen> {
     DashboardScreen(),
     AuditorScreen(),
     DeepfakeScreen(),
+    ReportScreen(),
     SettingsScreen(),
   ];
 
@@ -73,6 +75,10 @@ class _MainScreenState extends State<MainScreen> {
             BottomNavigationBarItem(
               icon: Icon(Icons.video_library),
               label: 'Deepfake',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.history),
+              label: 'Reports',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.settings),

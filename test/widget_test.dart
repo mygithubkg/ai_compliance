@@ -5,14 +5,13 @@
 // gestures. You can also use WidgetTester to find child widgets in the widget
 // tree, read text, and verify that the values of widget properties are correct.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ai_compilance/main.dart';
 
 void main() {
   testWidgets('Sentinel app smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const SentinelApp());
+      // Build our app and trigger a frame.
+      await tester.pumpWidget(const SentinelApp());
 
     // Verify that the app loads with Dashboard screen
     expect(find.text('Command Center'), findsOneWidget);
